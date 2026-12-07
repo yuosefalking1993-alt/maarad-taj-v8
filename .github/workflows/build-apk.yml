@@ -1,104 +1,62 @@
-
 name: Build Maarad Taj APK
-
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Extract project
-        run: |
-          mkdir -p project
-          unzip -o maarad-taj-v8-upload.zip -d project
-          if [ ! -f project/package.json ]; then
-            PACKAGE=$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)
-            if [ -z "$PACKAGE" ]; then
-              echo "ERROR: package.json not found"
-              exit 1
-            fi
-            ROOT=$(dirname "$PACKAGE")
-            cp -a "$ROOT"/. .
-          else
-            cp -a project/. .
-          fi
-
+      - name: Unzip project
+        run: unzip -oq maarad-taj-v12.zip
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-
+          java-version: '21'
       - name: Install dependencies
         run: npm install
-
-      - name: Build web app
+      - name: Build web assets
         run: npm run build
-
-      - name: Prepare Android
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Add native plugins and permissions
         run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          npx cap sync android
-
-      - name: Configure Android permissions safely
-        run: |
+          set -e
+          PKG_DIR=android/app/src/main/java/com/maaradtaj/app
+          mkdir -p "$PKG_DIR"
+          cp android-plugins/*.java "$PKG_DIR/"
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-
-          if not re.search(r'<manifest\b[^>]*>', s):
-              raise SystemExit("AndroidManifest.xml has no valid manifest opening tag")
-
-          permissions = [
-              "android.permission.CAMERA",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.INTERNET",
-          ]
-
-          for permission in permissions:
-              if not re.search(
-                  r'<uses-permission\b(?=[^>]*android:name\s*=\s*["\']'
-                  + re.escape(permission) + r'["\'])[^>]*/?>',
-                  s
-              ):
-                  s = re.sub(
-                      r'(<manifest\b[^>]*>)',
-                      r'\1\n    <uses-permission android:name="' + permission + '" />',
-                      s,
-                      count=1
-                  )
-
-          p.write_text(s, encoding="utf-8")
-          print("Android permissions configured.")
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text(encoding='utf-8')
+          insert = '''    <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+              '''
+          if 'android.permission.CAMERA' not in s:
+              assert '<application' in s, 'application tag not found'
+              s = s.replace('<application', insert + '<application', 1)
+          p.write_text(s, encoding='utf-8')
+          print(s)
           PY
-
-      - name: Build APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: maarad-taj-apk
+          name: maarad-taj-v8-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
