@@ -4,7 +4,8 @@ name: Build Maarad Taj APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -17,22 +18,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip uploaded project
+      - name: Extract Project ZIP
         run: |
-          ZIP_FILE="$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+          ZIP_FILE="$(find . -maxdepth 1 -type f -name 'maarad-taj-v8-upload.zip' | head -n 1)"
+
           if [ -z "$ZIP_FILE" ]; then
-            echo "No project ZIP found"
+            echo "Project ZIP not found"
             exit 1
           fi
+
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
+
           if [ ! -f project/package.json ]; then
-            echo "package.json not found"
+            echo "package.json not found in ZIP"
             exit 1
           fi
+
           cp -a project/. .
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,17 +48,41 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install dependencies
+      - name: Install Dependencies
         run: npm install
 
-      - name: Build web assets
+      - name: Build Project
         run: npm run build
 
-      - name: Add Android platform
+      - name: Add Android Platform
         run: npx cap add android
 
-      - name: Sync Capacitor
+      - name: Sync Android
         run: npx cap sync android
+
+      - name: Configure Camera and Microphone Permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          permissions = """
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+          """
+
+          if "android.permission.CAMERA" not in s:
+              pos = s.find(">") + 1
+              s = s[:pos] + permissions + s[pos:]
+
+          p.write_text(s)
+          PY
 
       - name: Build APK
         working-directory: android
@@ -62,5 +91,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: maarad-taj-v8-apk
+          name: Maarad-Taj-V8-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
