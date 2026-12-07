@@ -1,62 +1,57 @@
 name: Build Maarad Taj APK
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Unzip project
         run: unzip -oq maarad-taj-v12.zip
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '21'
+
       - name: Install dependencies
         run: npm install
+
       - name: Build web assets
         run: npm run build
+
       - name: Add Android platform
         run: npx cap add android
+
       - name: Sync Capacitor
         run: npx cap sync android
-      - name: Add native plugins and permissions
+
+      - name: Copy native plugins
         run: |
-          set -e
-          PKG_DIR=android/app/src/main/java/com/maaradtaj/app
-          mkdir -p "$PKG_DIR"
-          cp android-plugins/*.java "$PKG_DIR/"
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text(encoding='utf-8')
-          insert = '''    <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.CAMERA" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-              <uses-feature android:name="android.hardware.camera" android:required="false" />
-              <uses-feature android:name="android.hardware.microphone" android:required="false" />
-              '''
-          if 'android.permission.CAMERA' not in s:
-              assert '<application' in s, 'application tag not found'
-              s = s.replace('<application', insert + '<application', 1)
-          p.write_text(s, encoding='utf-8')
-          print(s)
-          PY
+          mkdir -p android/app/src/main/java/com/maaradtaj/app
+          cp android-plugins/*.java android/app/src/main/java/com/maaradtaj/app/ 2>/dev/null || true
+
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: maarad-taj-v8-debug-apk
+          name: maarad-taj-v12-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
