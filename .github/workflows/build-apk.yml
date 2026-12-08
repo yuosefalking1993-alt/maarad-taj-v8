@@ -9,13 +9,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Unzip project
-        run: unzip -oq maarad-taj-v12.zip
+        run: unzip -oq maarad-taj.zip
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -31,25 +30,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build web assets
-        run: npm run build
-
       - name: Add Android platform
         run: npx cap add android
 
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Add app permissions
-        run: |
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />' $MANIFEST
-          cat $MANIFEST
-
-      - name: Copy native plugins
-        run: |
-          mkdir -p android/app/src/main/java/com/maaradtaj/app
-          cp android-plugins/*.java android/app/src/main/java/com/maaradtaj/app/ 2>/dev/null || true
+      - name: Patch Android (permissions, plugins, mail)
+        run: bash ci/patch-android.sh
 
       - name: Build debug APK
         working-directory: android
@@ -58,6 +46,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: maarad-taj-v12-debug-apk
+          name: maarad-taj-apk-run-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
