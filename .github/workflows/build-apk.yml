@@ -15,10 +15,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract V23 project
+      - name: Find and Extract Project ZIP
         run: |
+          shopt -s nullglob
+          ZIP_FILES=(maarad-taj*.zip)
+
+          if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
+            echo "ERROR: No Maarad Taj ZIP file found!"
+            exit 1
+          fi
+
+          if [ "${#ZIP_FILES[@]}" -gt 1 ]; then
+            echo "ERROR: More than one ZIP file found:"
+            printf '%s\n' "${ZIP_FILES[@]}"
+            echo "Please keep only the new project ZIP file."
+            exit 1
+          fi
+
+          ZIP="${ZIP_FILES[0]}"
+          echo "Using project file: $ZIP"
+
           mkdir -p /tmp/taj-v23
-          unzip -q maarad-taj-v23-back-button.zip -d /tmp/taj-v23
+          unzip -q "$ZIP" -d /tmp/taj-v23
+
           cp -a /tmp/taj-v23/www .
           cp -a /tmp/taj-v23/android-plugins .
           cp -a /tmp/taj-v23/ci .
