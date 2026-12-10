@@ -15,25 +15,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and Extract Project ZIP
+      - name: Extract New V23 Project
         run: |
-          shopt -s nullglob
-          ZIP_FILES=(maarad-taj*.zip)
+          ZIP="maarad-taj-v23-mic-x-back-fix-1.zip"
 
-          if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
-            echo "ERROR: No Maarad Taj ZIP file found!"
+          if [ ! -f "$ZIP" ]; then
+            echo "ERROR: Project ZIP not found: $ZIP"
             exit 1
           fi
-
-          if [ "${#ZIP_FILES[@]}" -gt 1 ]; then
-            echo "ERROR: More than one ZIP file found:"
-            printf '%s\n' "${ZIP_FILES[@]}"
-            echo "Please keep only the new project ZIP file."
-            exit 1
-          fi
-
-          ZIP="${ZIP_FILES[0]}"
-          echo "Using project file: $ZIP"
 
           mkdir -p /tmp/taj-v23
           unzip -q "$ZIP" -d /tmp/taj-v23
