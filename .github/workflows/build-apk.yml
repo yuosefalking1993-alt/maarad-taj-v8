@@ -1,3 +1,4 @@
+
 name: Build Maarad Taj APK
 
 on:
@@ -9,43 +10,53 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip project
-        run: unzip -oq maarad-taj.zip
+      - name: Extract V23 project
+        run: |
+          mkdir -p /tmp/taj-v23
+          unzip -q maarad-taj-v23-back-button.zip -d /tmp/taj-v23
+          cp -a /tmp/taj-v23/www .
+          cp -a /tmp/taj-v23/android-plugins .
+          cp -a /tmp/taj-v23/ci .
+          cp /tmp/taj-v23/package.json .
+          cp /tmp/taj-v23/capacitor.config.json .
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
       - name: Install dependencies
         run: npm install
 
-      - name: Add Android platform
+      - name: Generate Android project
         run: npx cap add android
 
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Patch Android (permissions, plugins, mail)
+      - name: Apply native plugins
         run: bash ci/patch-android.sh
 
-      - name: Build debug APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Sync Android
+        run: npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: maarad-taj-apk-run-${{ github.run_number }}
+          name: maarad-taj-v23-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
