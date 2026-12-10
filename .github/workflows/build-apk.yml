@@ -18,7 +18,7 @@ jobs:
       - name: Extract V23 project
         run: |
           mkdir -p /tmp/taj-v23
-          unzip -q maarad-taj-v23-back-button-4.zip -d /tmp/taj-v23
+          unzip -q maarad-taj-v23-back-button.zip -d /tmp/taj-v23
           cp -a /tmp/taj-v23/www .
           cp -a /tmp/taj-v23/android-plugins .
           cp -a /tmp/taj-v23/ci .
